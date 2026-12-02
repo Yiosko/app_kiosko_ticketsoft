@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
+  .blanco {
+    position:absolute; width:80px; height:80px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-family:monospace; font-size:14px; font-weight:bold;
+    border:3px solid #fff;
+  }
+  #tl { top:0; left:0; background:#e53935; }
+  #tr { top:0; right:0; background:#1e88e5; }
+  #bl { bottom:0; left:0; background:#43a047; }
+  #br { bottom:0; right:0; background:#fb8c00; }
+  #ct { background:#8e24aa; }
+  #log {
+    position:absolute; bottom:90px; left:0; right:0; text-align:center;
+    color:#0f0; font-family:monospace; font-size:16px;
+  }
+</style>
+</head>
+<body>
+  <div class="blanco" id="tl">TL</div>
+  <div class="blanco" id="tr">TR</div>
+  <div class="blanco" id="bl">BL</div>
+  <div class="blanco" id="br">BR</div>
+  <div class="blanco" id="ct">CT</div>
+  <div id="log">toca cada circulo una vez</div>
+  <script>
+    function colocarCentro() {
+      var ct = document.getElementById('ct');
+      ct.style.left = (window.innerWidth/2 - 40) + 'px';
+      ct.style.top = (window.innerHeight/2 - 40) + 'px';
+    }
+    colocarCentro();
+    window.addEventListener('resize', colocarCentro);
+
+    document.querySelectorAll('.blanco').forEach(function(el){
+      el.addEventListener('touchstart', function(e){
+        el.style.opacity = '0.3';
+        document.getElementById('log').innerText =
+          el.id + ' tocado -> pantalla(' + Math.round(e.touches[0].clientX) +
+          ',' + Math.round(e.touches[0].clientY) + ')';
+      });
+    });
+  </script>
+</body>
+</html>

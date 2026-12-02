@@ -6,6 +6,19 @@
     <uses-permission android:name="android.permission.NFC"/>
     <uses-feature android:name="android.hardware.nfc" android:required="false"/>
 
+    <!--
+      Sin esto, Android 11+ bloquea en silencio los broadcasts explicitos
+      de LedModuleBridge hacia com.empresa.ledutil (visibilidad de
+      paquetes). Se ve en logcat como "AppsFilter: ... BLOCKED" y
+      "Enqueued broadcast ...: 0" (cero receptores resueltos).
+    -->
+    <queries>
+        <package android:name="com.empresa.ledutil" />
+        <intent>
+            <action android:name="com.empresa.ledutil.ACTION_SET_COLOR" />
+        </intent>
+    </queries>
+
     <application
         android:usesCleartextTraffic="true"
         android:allowBackup="true"

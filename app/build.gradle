@@ -30,6 +30,10 @@ android {
 
 dependencies {
 
+    // El SDK de KModule (card_k_module) ya no se usa aqui -- LedModuleBridge
+    // delega el control del LED a la app com.empresa.ledutil por broadcast,
+    // que es la unica que abre el puerto serie. Ver
+    // app_led_util_ticketsoft/app/libs/card_k_module-1.2.6.4-fixed.aar.
     implementation libs.appcompat
     implementation libs.material
     implementation libs.activity
