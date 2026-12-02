@@ -24,6 +24,8 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private NfcAdapter nfcAdapter;
     private NfcTagBridge nfcTagBridge;
+    private LedModuleBridge ledModuleBridge;
+    private RawTouchBridge rawTouchBridge;
     private static final String PREFS = "TicketSoftPrefs";
     private static final String KEY_URL = "server_url";
 
@@ -101,6 +103,13 @@ public class MainActivity extends AppCompatActivity {
         webView = new WebView(this);
         setContentView(webView);
 
+        // Permite inspeccionar el WebView desde chrome://inspect para
+        // validar los puentes JS (LedModule, etc.) contra hardware real.
+        // Solo en builds debuggeables -- nunca en el APK de release.
+        boolean esDebuggable = (getApplicationInfo().flags
+                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        WebView.setWebContentsDebuggingEnabled(esDebuggable);
+
 
         WebSettings settings = webView.getSettings();
 
@@ -132,6 +141,19 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
+            public void onPageFinished(WebView view, String url) {
+                // Si se recupera la conexion (el kiosko vuelve a cargar su
+                // propio servidor, no la pagina de error local), el rojo de
+                // "sin conexion" ya no aplica. El JS de la pantalla de
+                // busqueda vuelve a poner azul/verde/rojo segun corresponda
+                // en cuanto monta.
+                if (ledModuleBridge != null && url != null
+                        && url.startsWith(getServerUrl())) {
+                    ledModuleBridge.azul();
+                }
+            }
+
+            @Override
             public void onReceivedHttpError(
                     WebView view,
                     android.webkit.WebResourceRequest request,
@@ -145,10 +167,21 @@ public class MainActivity extends AppCompatActivity {
 
 
         webView.addJavascriptInterface(new WebBridge(), "Android");
+
+        ledModuleBridge = new LedModuleBridge(this);
+        webView.addJavascriptInterface(ledModuleBridge, "LedModule");
+
         webView.loadUrl(getServerUrl());
 
         nfcAdapter = NfcAdapter.getDefaultAdapter(this);
         nfcTagBridge = new NfcTagBridge(webView);
+
+        // Android calibra mal el digitalizador de este equipo (ver
+        // RawTouchBridge) -- leemos el sensor crudo y corregimos nosotros
+        // mismos; el toque que entrega Android por el camino normal se
+        // descarta en dispatchTouchEvent.
+        rawTouchBridge = new RawTouchBridge(webView, this);
+        rawTouchBridge.start();
 
         // Runnable para bajar brillo Uuuuhh
         dimScreenRunnable = () -> setScreenBrightness(0.2f);
@@ -158,12 +191,33 @@ public class MainActivity extends AppCompatActivity {
 
     private void mostrarErrorPerzonalizado(WebView webView){
         webView.loadUrl("file:///android_asset/error.html");
+        // Aviso visual de que el kiosko no puede hablarle al servidor --
+        // la logica de "valido/invalido" vive en el JS (ver
+        // decidirLedParaValidacionVehiculo), pero esto es un estado de la
+        // app nativa misma, antes de que haya pagina cargada.
+        if (ledModuleBridge != null) {
+            ledModuleBridge.rojo();
+        }
     }
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         resetInactivityTimer();
         setScreenBrightness(1.0f); // brillo al 100%
+
+        // El toque que llega por este camino viene con la calibracion de
+        // Android ya aplicada (y mal calculada en este equipo -- ver
+        // RawTouchBridge). Lo descartamos: el toque real, ya corregido,
+        // se lo inyectamos nosotros mismos directo al WebView desde
+        // RawTouchBridge, sin pasar por aqui.
+        android.view.InputDevice dispositivo = ev.getDevice();
+        boolean esPantallaTactil = dispositivo != null
+                && dispositivo.getName() != null
+                && dispositivo.getName().contains("wch.cn TouchScreen");
+        if (esPantallaTactil) {
+            return true;
+        }
+
         return super.dispatchTouchEvent(ev);
     }
 
